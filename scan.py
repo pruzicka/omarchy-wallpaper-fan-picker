@@ -28,97 +28,123 @@ INDEX = os.path.join(CACHE, "index.json")
 STATE = os.path.join(HOME, ".local/state/omarchy/current")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
 VIDEO_EXTS = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi")
-INDEX_VERSION = 3
+INDEX_VERSION = 4
 
-# Bounds, so a linked or enormous folder, or one oversized file, can't run the
-# scan away: how deep and how many files the user's own folders are read,
-# and how big a picture may be before it is skipped instead of decoded.
+# Bounds, so a wide, deep or linked folder, or one oversized file, can't run
+# the scan away. One budget covers every folder read, the themes' included:
+# MAX_ENTRIES counts every directory entry looked at, media or not, and
+# MAX_FILES the wallpapers kept. Pictures too big to be a wallpaper are
+# skipped instead of decoded, and every decoder runs under hard limits.
 MAX_DEPTH = 6
 MAX_FILES = 5000
+MAX_ENTRIES = 50_000
 MAX_IMAGE_BYTES = 256 << 20
 MAX_PIXELS = 120_000_000          # 8K is 33 megapixels
 MAX_SIDE = 20_000
 MAGICK_LIMITS = ["-limit", "memory", "512MiB", "-limit", "map", "1GiB", "-limit", "disk", "1GiB",
                  "-limit", "area", "160MP", "-limit", "width", "20KP", "-limit", "height", "20KP"]
+# ffmpegthumbnailer has no limits of its own: cap its address space, the
+# size of any file it writes, and its CPU time.
+VIDEO_LIMITS = ["prlimit", "--as=%d" % (3 << 30), "--fsize=%d" % (32 << 20), "--cpu=30", "--"]
 
 
 def read(path):
     try:
         with open(path, encoding="utf-8") as f:
-            return f.read().strip()
+            return f.read(4096).strip()
     except OSError:
         return ""
 
 
-def is_media(path):
-    return path.lower().endswith(IMAGE_EXTS + VIDEO_EXTS) and os.path.isfile(path)
+class Budget:
+    def __init__(self):
+        self.files = MAX_FILES
+        self.entries = MAX_ENTRIES
 
-
-def media_in(folder, recursive=False, budget=MAX_FILES):
-    """Media files in folder, sorted. Recursion follows links to folders, but
-    never into one it has already been in, never deeper than MAX_DEPTH, and
-    stops after budget files."""
-    out = []
-    if not os.path.isdir(folder):
-        return out
-    if not recursive:
+    def listing(self, folder):
+        """Up to the remaining entry budget of folder's entries, sorted by name.
+        Stops reading a listing once the budget is spent rather than taking
+        and sorting all of it."""
+        taken = []
         try:
-            names = sorted(os.listdir(folder))
+            with os.scandir(folder) as it:
+                for e in it:
+                    if self.entries <= 0:
+                        break
+                    self.entries -= 1
+                    if not e.name.startswith("."):
+                        taken.append(e)
         except OSError:
-            return out
-        return [p for p in (os.path.join(folder, n) for n in names) if is_media(p)][:budget]
+            pass
+        taken.sort(key=lambda e: e.name)
+        return taken
+
+    def keep(self, path):
+        if self.files <= 0:
+            return False
+        self.files -= 1
+        return True
+
+
+def is_media(entry):
+    try:
+        return entry.name.lower().endswith(IMAGE_EXTS + VIDEO_EXTS) and entry.is_file()
+    except OSError:
+        return False
+
+
+def media_in(folder, budget, recursive=False):
+    """Media files in folder, sorted, within budget. Recursion follows links to
+    folders, but never into one it has already been in and never deeper than
+    MAX_DEPTH."""
+    out = []
     visited = set()
     stack = [(folder, 0)]
-    while stack and len(out) < budget:
+    while stack and budget.files > 0 and budget.entries > 0:
         here, depth = stack.pop()
         try:
             st = os.stat(here)
         except OSError:
             continue
-        if (st.st_dev, st.st_ino) in visited:
+        if not os.path.isdir(here) or (st.st_dev, st.st_ino) in visited:
             continue
         visited.add((st.st_dev, st.st_ino))
-        try:
-            entries = sorted(os.scandir(here), key=lambda e: e.name)
-        except OSError:
-            continue
         subdirs = []
-        for e in entries:
-            if e.name.startswith("."):
-                continue
-            try:
-                if e.is_dir():
-                    subdirs.append(e.path)
-                elif is_media(e.path) and len(out) < budget:
+        for e in budget.listing(here):
+            if is_media(e):
+                if budget.keep(e.path):
                     out.append(e.path)
-            except OSError:
-                continue
-        if depth < MAX_DEPTH:
-            stack.extend((d, depth + 1) for d in reversed(subdirs))
+            elif recursive and depth < MAX_DEPTH:
+                try:
+                    if e.is_dir():
+                        subdirs.append(e.path)
+                except OSError:
+                    pass
+        stack.extend((d, depth + 1) for d in reversed(subdirs))
     return out
 
 
 def sources():
     """(path, group) pairs: the current theme first, then every other theme, then ~/Wallpapers and ~/Pictures/Wallpapers."""
+    budget = Budget()
     theme = read(os.path.join(STATE, "theme.name"))
     found = []
     # The current theme is a copy under ~/.local/state; Omarchy's background
     # link points into that copy, so use it and skip the theme's original.
-    found += [(p, theme) for p in media_in(os.path.join(STATE, "theme/backgrounds"))]
-    found += [(p, theme) for p in media_in(os.path.join(HOME, ".config/omarchy/backgrounds", theme))]
+    found += [(p, theme) for p in media_in(os.path.join(STATE, "theme/backgrounds"), budget)]
+    found += [(p, theme) for p in media_in(os.path.join(HOME, ".config/omarchy/backgrounds", theme), budget)]
     theme_dirs = {}
     for base in (os.path.join(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy"), "themes"),
                  os.path.join(HOME, ".config/omarchy/themes")):
-        if os.path.isdir(base):
-            for name in sorted(os.listdir(base)):
-                theme_dirs[name] = os.path.join(base, name)  # user themes override stock ones
+        for e in budget.listing(base):
+            theme_dirs[e.name] = e.path  # user themes override stock ones
     for name in sorted(theme_dirs):
         if name == theme:
             continue
-        found += [(p, name) for p in media_in(os.path.join(theme_dirs[name], "backgrounds"))]
-        found += [(p, name) for p in media_in(os.path.join(HOME, ".config/omarchy/backgrounds", name))]
+        found += [(p, name) for p in media_in(os.path.join(theme_dirs[name], "backgrounds"), budget)]
+        found += [(p, name) for p in media_in(os.path.join(HOME, ".config/omarchy/backgrounds", name), budget)]
     for pictures in (os.path.join(HOME, "Wallpapers"), os.path.join(HOME, "Pictures/Wallpapers")):
-        for p in media_in(pictures, recursive=True, budget=max(0, MAX_FILES - len(found))):
+        for p in media_in(pictures, budget, recursive=True):
             rel = os.path.relpath(p, pictures).split(os.sep)
             found.append((p, "Wallpapers/" + rel[0] if len(rel) > 1 else "Wallpapers"))
     seen, unique = set(), []
@@ -127,7 +153,30 @@ def sources():
         if real not in seen:
             seen.add(real)
             unique.append((p, g))
-    return theme, unique[:MAX_FILES]
+    return theme, unique
+
+
+def admissible(path):
+    """Width and height of a picture fit to be a wallpaper, from its header
+    alone; None for anything too big, or unreadable."""
+    try:
+        if os.path.getsize(path) > MAX_IMAGE_BYTES:
+            return None
+    except OSError:
+        return None
+    r = subprocess.run(["timeout", "10", "magick", "identify"] + MAGICK_LIMITS + ["-ping", "-format", "%w %h\\n", path + "[0]"],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        w, h = (int(v) for v in r.stdout.split()[:2])
+    except ValueError:
+        return None
+    if r.returncode != 0 or w <= 0 or h <= 0 or w * h > MAX_PIXELS or max(w, h) > MAX_SIDE:
+        return None
+    return w, h
+
+
+def fits(w, h):
+    return isinstance(w, int) and isinstance(h, int) and 0 < w <= MAX_SIDE and 0 < h <= MAX_SIDE and w * h <= MAX_PIXELS
 
 
 HIST = re.compile(r"^\s*(\d+):\s*\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)")
@@ -169,32 +218,27 @@ def analyse(path, video, key):
     nice = ["nice", "-n", "15", "ionice", "-c", "3"]
     if video:
         if not os.path.exists(thumb):
-            r = subprocess.run(nice + ["timeout", "20", "ffmpegthumbnailer", "-i", path, "-o", thumb, "-s", "720", "-q", "8"],
-                               capture_output=True)
+            r = subprocess.run(nice + VIDEO_LIMITS + ["timeout", "20", "ffmpegthumbnailer", "-i", path, "-o", thumb, "-s", "720", "-q", "8"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             if r.returncode != 0 or not os.path.exists(thumb):
+                try:
+                    os.remove(thumb)
+                except OSError:
+                    pass
                 return None
         source = thumb
+        size = admissible(thumb)
     else:
         # Read only the header first, and skip a picture too big to be a
         # wallpaper rather than decode it: here, or later in the shell's preview.
-        try:
-            if os.path.getsize(path) > MAX_IMAGE_BYTES:
-                return None
-        except OSError:
-            return None
-        r = subprocess.run(["timeout", "10", "magick", "identify", "-ping", "-format", "%w %h\n", path + "[0]"],
-                           capture_output=True, text=True)
-        try:
-            w, h = (int(v) for v in r.stdout.split()[:2])
-        except ValueError:
-            return None
-        if r.returncode != 0 or w * h > MAX_PIXELS or max(w, h) > MAX_SIDE:
-            return None
+        size = admissible(path)
+    if not size:
+        return None
     cmd = nice + ["timeout", "60", "magick"] + MAGICK_LIMITS + ["-define", "jpeg:size=1600x1600", source + "[0]", "-auto-orient"]
     if not video:
         cmd += ["-thumbnail", "x420", "-quality", "86", "-write", thumb]
     cmd += ["-resize", "64x64!", "-colors", "8", "-depth", "8", "-format", "%c", "histogram:info:-"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     colours = []
     for line in r.stdout.splitlines():
         m = HIST.match(line)
@@ -207,7 +251,7 @@ def analyse(path, video, key):
     swatches = [hexc(rgb) for _, rgb in colours[:5]]
     while len(swatches) < 5:
         swatches.append(swatches[-1])
-    return {"t": thumb, "c": swatches, "k": k, "h": hue, "l": light}
+    return {"t": thumb, "c": swatches, "k": k, "h": hue, "l": light, "w": size[0], "z": size[1]}
 
 
 def main():
@@ -237,7 +281,10 @@ def main():
         video = path.lower().endswith(VIDEO_EXTS)
         base = {"p": path, "g": group, "m": int(st.st_mtime), "v": 1 if video else 0}
         cached = entries.get(path)
-        if cached and cached.get("sig") == sig and os.path.exists(cached.get("t", "")):
+        # A cache hit is admitted again on the size recorded with it, so an
+        # entry can't skip the checks a fresh file goes through.
+        if (cached and cached.get("sig") == sig and os.path.exists(cached.get("t", ""))
+                and fits(cached.get("w"), cached.get("z"))):
             fresh[path] = cached
             out.write(json.dumps({**base, **{k: cached[k] for k in "tckhl"}}) + "\n")
         else:
