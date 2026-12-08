@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "pruzicka.wallpaper-picker",
+  "name": "Wallpaper Picker",
+  "version": "0.1.0",
+  "author": "pruzicka",
+  "description": "A wallpaper picker: every theme's backgrounds as paint-chip cards fanned along the foot of the screen, with the front card previewed full-screen behind the deck",
+  "kinds": ["overlay"],
+  "entryPoints": { "overlay": "Picker.qml" }
+}

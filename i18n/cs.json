@@ -1,0 +1,21 @@
+{
+  "collection.theme": "Tento motiv",
+  "collection.all": "Všechny motivy",
+  "collection.favourites": "Oblíbené",
+  "sort.name": "Podle názvu",
+  "sort.colour": "Podle barvy",
+  "sort.newest": "Od nejnovějších",
+  "position": "%1 z %2",
+  "scanning": "Čtu barvy, %1 z %2",
+  "current": "Aktuální",
+  "empty.favourites": "Zatím žádné oblíbené. Přidáte je klávesou F.",
+  "empty.none": "Žádné tapety nenalezeny",
+  "hint.browse": "procházet",
+  "hint.set": "nastavit",
+  "hint.favourite": "oblíbit",
+  "hint.sort": "řadit",
+  "hint.random": "náhodně",
+  "hint.collection": "sbírka",
+  "hint.peek": "náhled",
+  "hint.close": "zavřít"
+}

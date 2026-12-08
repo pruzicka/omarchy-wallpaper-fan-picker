@@ -1,0 +1,21 @@
+{
+  "collection.theme": "This theme",
+  "collection.all": "All themes",
+  "collection.favourites": "Favourites",
+  "sort.name": "By name",
+  "sort.colour": "By colour",
+  "sort.newest": "Newest first",
+  "position": "%1 of %2",
+  "scanning": "Reading colours, %1 of %2",
+  "current": "Current",
+  "empty.favourites": "No favourites yet. Press F on a card to add one.",
+  "empty.none": "No wallpapers found",
+  "hint.browse": "browse",
+  "hint.set": "set",
+  "hint.favourite": "favourite",
+  "hint.sort": "sort",
+  "hint.random": "random",
+  "hint.collection": "collection",
+  "hint.peek": "peek",
+  "hint.close": "close"
+}
