@@ -41,6 +41,20 @@ Or open it from anywhere with:
 omarchy-shell shell toggle pruzicka.wallpaper-picker ''
 ```
 
+## Remove
+
+```sh
+omarchy plugin remove pruzicka.wallpaper-picker
+```
+
+This deletes the plugin folder. If you added the Super+Ctrl+W binding, take those lines out
+of `~/.config/hypr/bindings.lua`. Omarchy's own background switcher then gets the key back.
+To delete the thumbnails, colours and favourites too:
+
+```sh
+rm -rf ~/.cache/omarchy-wallpaper-picker ~/.local/state/omarchy-wallpaper-picker
+```
+
 ## What's in the deck
 
 - **This theme**: the current theme's backgrounds, and your own for it in
