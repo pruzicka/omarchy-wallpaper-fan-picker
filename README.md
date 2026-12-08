@@ -1,4 +1,4 @@
-# Wallpaper Picker
+# Wallpaper Fan Picker
 
 A wallpaper picker for [Omarchy](https://omarchy.org). Your wallpapers are paint-chip cards
 fanned out like a hand along the foot of the screen. Each card shows the five main colours
@@ -16,12 +16,12 @@ Hyprland. All credit for the idea and the design goes to them.
 [pruzicka/wallpaper-picker](https://github.com/pruzicka/wallpaper-picker)
 (`brew install pruzicka/tap/wallpaper-picker`).
 
-![Wallpaper Picker: every theme's backgrounds, sorted by colour](docs/screenshot.png)
+![Wallpaper Fan Picker: every theme's backgrounds, sorted by colour](docs/screenshot.png)
 
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/pruzicka/omarchy-wallpaper-picker --enable
+omarchy plugin add https://github.com/pruzicka/omarchy-wallpaper-fan-picker --enable
 ```
 
 It needs `python3` and ImageMagick (`magick`), both on Omarchy already, and
@@ -32,19 +32,19 @@ To open it with **Super+Ctrl+W** instead of Omarchy's own background switcher, a
 
 ```lua
 hl.unbind("SUPER + CTRL + W")
-o.bind("SUPER + CTRL + W", "Wallpaper picker", { panel = "pruzicka.wallpaper-picker" })
+o.bind("SUPER + CTRL + W", "Wallpaper fan picker", { panel = "pruzicka.wallpaper-fan-picker" })
 ```
 
 Or open it from anywhere with:
 
 ```sh
-omarchy-shell shell toggle pruzicka.wallpaper-picker ''
+omarchy-shell shell toggle pruzicka.wallpaper-fan-picker ''
 ```
 
 ## Remove
 
 ```sh
-omarchy plugin remove pruzicka.wallpaper-picker
+omarchy plugin remove pruzicka.wallpaper-fan-picker
 ```
 
 This deletes the plugin folder. If you added the Super+Ctrl+W binding, take those lines out
@@ -52,7 +52,7 @@ of `~/.config/hypr/bindings.lua`. Omarchy's own background switcher then gets th
 To delete the thumbnails, colours and favourites too:
 
 ```sh
-rm -rf ~/.cache/omarchy-wallpaper-picker ~/.local/state/omarchy-wallpaper-picker
+rm -rf ~/.cache/omarchy-wallpaper-fan-picker ~/.local/state/omarchy-wallpaper-fan-picker
 ```
 
 ## What's in the deck
@@ -67,7 +67,7 @@ rm -rf ~/.cache/omarchy-wallpaper-picker ~/.local/state/omarchy-wallpaper-picker
 Images (jpg, png, webp, gif, bmp) and video backgrounds both work. The first time you open
 the deck it makes thumbnails and reads the colours in the background, which takes about
 half a minute for Omarchy's 120 or so stock backgrounds. After that it opens instantly from
-the cache in `~/.cache/omarchy-wallpaper-picker`.
+the cache in `~/.cache/omarchy-wallpaper-fan-picker`.
 
 ## Keys
 
@@ -85,7 +85,7 @@ the cache in `~/.cache/omarchy-wallpaper-picker`.
 | `Esc`, click outside | close |
 
 Favourites, the sort order and the last collection are kept in
-`~/.local/state/omarchy-wallpaper-picker/state.json`.
+`~/.local/state/omarchy-wallpaper-fan-picker/state.json`.
 
 ## Files
 

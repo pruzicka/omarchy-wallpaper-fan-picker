@@ -6,9 +6,9 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The wallpaper picker: every background as a paint-chip card, fanned like a
+// The wallpaper fan picker: every background as a paint-chip card, fanned like a
 // hand along the foot of the screen, with the front card shown full-screen
-// behind the deck. Summoned with `omarchy-shell shell toggle pruzicka.wallpaper-picker ''`.
+// behind the deck. Summoned with `omarchy-shell shell toggle pruzicka.wallpaper-fan-picker ''`.
 Item {
   id: root
 
@@ -16,9 +16,9 @@ Item {
   property var shell: null
   property var manifest: null
 
-  readonly property string pluginId: "pruzicka.wallpaper-picker"
+  readonly property string pluginId: "pruzicka.wallpaper-fan-picker"
   readonly property string pluginDir: decodeURIComponent(String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "")).replace(/\/$/, "")
-  readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/omarchy-wallpaper-picker"
+  readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/omarchy-wallpaper-fan-picker"
 
   property bool opened: false
   property bool revealed: false
@@ -304,7 +304,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "pruzicka-wallpaper-picker"
+    WlrLayershell.namespace: "pruzicka-wallpaper-fan-picker"
 
     Item {
       id: stage

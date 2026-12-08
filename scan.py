@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
-CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "omarchy-wallpaper-picker")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "omarchy-wallpaper-fan-picker")
 INDEX = os.path.join(CACHE, "index.json")
 STATE = os.path.join(HOME, ".local/state/omarchy/current")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
