@@ -16,7 +16,7 @@ Hyprland. All credit for the idea and the design goes to them.
 [pruzicka/wallpaper-picker](https://github.com/pruzicka/wallpaper-picker)
 (`brew install pruzicka/tap/wallpaper-picker`).
 
-![Wallpaper Fan Picker: every theme's backgrounds, sorted by colour](docs/screenshot.png)
+![Wallpaper Fan Picker: every theme's backgrounds, sorted by colour](preview.png)
 
 ## Install
 
@@ -69,6 +69,11 @@ the deck it makes thumbnails and reads the colours in the background, which take
 half a minute for Omarchy's 120 or so stock backgrounds. After that it opens instantly from
 the cache in `~/.cache/omarchy-wallpaper-fan-picker`.
 
+The scan has limits so that an odd folder or file can't run it away: your folders are read
+up to 6 levels deep and 50,000 entries in all, the deck holds up to 5,000 wallpapers, and a
+picture over 256 MB, 120 megapixels or 20,000 pixels a side is skipped. Thumbnails are made
+with ImageMagick and ffmpegthumbnailer under fixed memory, disk and time limits.
+
 ## Keys
 
 | | |
@@ -95,6 +100,7 @@ Favourites, the sort order and the last collection are kept in
 | `Picker.qml` | the overlay: the hand, the preview, keys and state |
 | `scan.py` | finds the wallpapers, makes thumbnails and colour schemes with ImageMagick, caches them |
 | `i18n/` | strings (English, Czech) |
+| `preview.png` | the screenshot |
 
 After changing `Picker.qml`, run `omarchy-restart-shell`: the shell keeps a loaded overlay
 cached, so saving the file isn't enough.
