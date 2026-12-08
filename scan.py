@@ -30,6 +30,17 @@ IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
 VIDEO_EXTS = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi")
 INDEX_VERSION = 3
 
+# Bounds, so a linked or enormous folder, or one oversized file, can't run the
+# scan away: how deep and how many files the user's own folders are read,
+# and how big a picture may be before it is skipped instead of decoded.
+MAX_DEPTH = 6
+MAX_FILES = 5000
+MAX_IMAGE_BYTES = 256 << 20
+MAX_PIXELS = 120_000_000          # 8K is 33 megapixels
+MAX_SIDE = 20_000
+MAGICK_LIMITS = ["-limit", "memory", "512MiB", "-limit", "map", "1GiB", "-limit", "disk", "1GiB",
+                 "-limit", "area", "160MP", "-limit", "width", "20KP", "-limit", "height", "20KP"]
+
 
 def read(path):
     try:
@@ -39,17 +50,52 @@ def read(path):
         return ""
 
 
-def media_in(folder, recursive=False):
+def is_media(path):
+    return path.lower().endswith(IMAGE_EXTS + VIDEO_EXTS) and os.path.isfile(path)
+
+
+def media_in(folder, recursive=False, budget=MAX_FILES):
+    """Media files in folder, sorted. Recursion follows links to folders, but
+    never into one it has already been in, never deeper than MAX_DEPTH, and
+    stops after budget files."""
     out = []
     if not os.path.isdir(folder):
         return out
-    if recursive:
-        for root, dirs, files in os.walk(folder, followlinks=True):
-            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-            out += [os.path.join(root, f) for f in sorted(files)]
-    else:
-        out = [os.path.join(folder, f) for f in sorted(os.listdir(folder))]
-    return [p for p in out if p.lower().endswith(IMAGE_EXTS + VIDEO_EXTS) and os.path.isfile(p)]
+    if not recursive:
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            return out
+        return [p for p in (os.path.join(folder, n) for n in names) if is_media(p)][:budget]
+    visited = set()
+    stack = [(folder, 0)]
+    while stack and len(out) < budget:
+        here, depth = stack.pop()
+        try:
+            st = os.stat(here)
+        except OSError:
+            continue
+        if (st.st_dev, st.st_ino) in visited:
+            continue
+        visited.add((st.st_dev, st.st_ino))
+        try:
+            entries = sorted(os.scandir(here), key=lambda e: e.name)
+        except OSError:
+            continue
+        subdirs = []
+        for e in entries:
+            if e.name.startswith("."):
+                continue
+            try:
+                if e.is_dir():
+                    subdirs.append(e.path)
+                elif is_media(e.path) and len(out) < budget:
+                    out.append(e.path)
+            except OSError:
+                continue
+        if depth < MAX_DEPTH:
+            stack.extend((d, depth + 1) for d in reversed(subdirs))
+    return out
 
 
 def sources():
@@ -72,7 +118,7 @@ def sources():
         found += [(p, name) for p in media_in(os.path.join(theme_dirs[name], "backgrounds"))]
         found += [(p, name) for p in media_in(os.path.join(HOME, ".config/omarchy/backgrounds", name))]
     for pictures in (os.path.join(HOME, "Wallpapers"), os.path.join(HOME, "Pictures/Wallpapers")):
-        for p in media_in(pictures, recursive=True):
+        for p in media_in(pictures, recursive=True, budget=max(0, MAX_FILES - len(found))):
             rel = os.path.relpath(p, pictures).split(os.sep)
             found.append((p, "Wallpapers/" + rel[0] if len(rel) > 1 else "Wallpapers"))
     seen, unique = set(), []
@@ -81,7 +127,7 @@ def sources():
         if real not in seen:
             seen.add(real)
             unique.append((p, g))
-    return theme, unique
+    return theme, unique[:MAX_FILES]
 
 
 HIST = re.compile(r"^\s*(\d+):\s*\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)")
@@ -128,7 +174,23 @@ def analyse(path, video, key):
             if r.returncode != 0 or not os.path.exists(thumb):
                 return None
         source = thumb
-    cmd = nice + ["timeout", "60", "magick", source + "[0]", "-auto-orient"]
+    else:
+        # Read only the header first, and skip a picture too big to be a
+        # wallpaper rather than decode it: here, or later in the shell's preview.
+        try:
+            if os.path.getsize(path) > MAX_IMAGE_BYTES:
+                return None
+        except OSError:
+            return None
+        r = subprocess.run(["timeout", "10", "magick", "identify", "-ping", "-format", "%w %h\n", path + "[0]"],
+                           capture_output=True, text=True)
+        try:
+            w, h = (int(v) for v in r.stdout.split()[:2])
+        except ValueError:
+            return None
+        if r.returncode != 0 or w * h > MAX_PIXELS or max(w, h) > MAX_SIDE:
+            return None
+    cmd = nice + ["timeout", "60", "magick"] + MAGICK_LIMITS + ["-define", "jpeg:size=1600x1600", source + "[0]", "-auto-orient"]
     if not video:
         cmd += ["-thumbnail", "x420", "-quality", "86", "-write", thumb]
     cmd += ["-resize", "64x64!", "-colors", "8", "-depth", "8", "-format", "%c", "histogram:info:-"]
